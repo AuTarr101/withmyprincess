@@ -43,18 +43,45 @@ interface CoupleMonthlyLogRow {
 
 function isMockFood(food?: FoodLogEntry | null): boolean {
   if (!food) return false;
+  const title = (food.title || '').trim().toLowerCase();
+  const rest = (food.restaurant || '').trim().toLowerCase();
+  const url = (food.url || '').toLowerCase();
+  const thumb = (food.thumbnailUrl || '').toLowerCase();
+  const still = (food.stillUrl || '').toLowerCase();
+  const reason = (food.reason || '').toLowerCase();
+  const craving = (food.cravingLevel || '').toLowerCase();
+
   return (
-    food.title === 'Truffle Cream Tagliolini & Wagyu' ||
-    food.restaurant === 'Bistro Milano' ||
-    Boolean(food.url && food.url.includes('1551183053-bf91a1d81141'))
+    title === 'truffle cream tagliolini & wagyu' ||
+    title === 'signature date night dish' ||
+    title === 'signature dish' ||
+    rest === 'bistro milano' ||
+    rest === 'table for two' ||
+    url.includes('1551183053-bf91a1d81141') ||
+    thumb.includes('1551183053-bf91a1d81141') ||
+    still.includes('1551183053-bf91a1d81141') ||
+    reason.includes('sitting at our corner table') ||
+    craving.includes('would travel 2 hrs')
   );
 }
 
 function isMockMemory(memory?: MemoryLogEntry | null): boolean {
   if (!memory) return false;
+  const title = (memory.title || '').trim().toLowerCase();
+  const url = (memory.url || '').toLowerCase();
+  const thumb = (memory.thumbnailUrl || '').toLowerCase();
+  const still = (memory.stillUrl || '').toLowerCase();
+  const loc = (memory.location || '').toLowerCase();
+  const reason = (memory.reason || '').toLowerCase();
+
   return (
-    Boolean(memory.title && memory.title.includes('Rainy midnight walk')) ||
-    Boolean(memory.url && memory.url.includes('1516589178581-6cd7833ae3b2'))
+    title.includes('rainy midnight walk') ||
+    title.includes('a moment we want to keep forever') ||
+    url.includes('1516589178581-6cd7833ae3b2') ||
+    thumb.includes('1516589178581-6cd7833ae3b2') ||
+    still.includes('1516589178581-6cd7833ae3b2') ||
+    loc.includes('tokyo • october 14, 2026') ||
+    reason.includes('the neon streetlights reflecting')
   );
 }
 
@@ -643,7 +670,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteMonthFood = (monthId: string) => {
-    mutateMonth(monthId, (target) => ({ ...target, foodLog: { url: '' } }));
+    mutateMonth(monthId, (target) => {
+      const next = { ...target };
+      delete next.foodLog;
+      return next;
+    });
   };
 
   // ==================== MEMORY HELPERS ====================
@@ -669,7 +700,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteMonthMemory = (monthId: string) => {
-    mutateMonth(monthId, (target) => ({ ...target, memoryLog: { url: '' } }));
+    mutateMonth(monthId, (target) => {
+      const next = { ...target };
+      delete next.memoryLog;
+      return next;
+    });
   };
 
   return (

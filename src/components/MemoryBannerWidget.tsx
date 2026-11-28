@@ -6,6 +6,7 @@ import { useApp } from '@/lib/store';
 import {
   parseMusicUrl,
   getQrCodeImageUrl,
+  compressImageFile,
 } from '@/lib/media-helper';
 import {
   Star,
@@ -13,6 +14,7 @@ import {
   ExternalLink,
   Repeat,
   Camera,
+  Upload,
   Pencil,
   Check,
   Lock,
@@ -101,6 +103,25 @@ export default function MemoryBannerWidget({
     if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
     setIsSaved(true);
     savedBadgeTimerRef.current = setTimeout(() => setIsSaved(false), 2000);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file);
+      setStillUrlInput(dataUrl);
+      updateMonthMemoryDetails(monthId, {
+        stillUrl: dataUrl,
+        thumbnailUrl: dataUrl,
+        url: dataUrl,
+      });
+      triggerSavedBadge();
+    } catch (err) {
+      console.error('Failed to process memory image upload:', err);
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleReasonChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -290,6 +311,20 @@ export default function MemoryBannerWidget({
                 1. ARCHIVAL PHOTOGRAPH STILL
                ======================================================== */}
             <div className="relative w-full aspect-[4/3] overflow-hidden bg-black/80 group">
+              {/* Change photo button in Edit mode */}
+              {isEditing && (
+                <label className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-black/80 hover:bg-black text-white border border-white/25 backdrop-blur-md cursor-pointer transition-all shadow-md active:scale-95">
+                  <Camera className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Change Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                  />
+                </label>
+              )}
+
               {isPlaying && trailerEmbed ? (
                 <iframe
                   src={trailerEmbed}
@@ -342,18 +377,28 @@ export default function MemoryBannerWidget({
               )}
             </div>
 
-            {/* Optional custom still URL while editing */}
+            {/* Photo upload / link row while editing */}
             {isEditing && (
-              <div className="mt-2 flex items-center gap-2 text-[11px]">
+              <div className="mt-2.5 flex items-center gap-2 text-[11px] flex-wrap">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-dashed hover:border-solid cursor-pointer font-semibold transition-all active:scale-95" style={{ borderColor: ruleColor, color: inkColor }}>
+                  <Upload className="w-3 h-3 text-amber-500" />
+                  <span>Upload Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                  />
+                </label>
                 <span className="lowercase whitespace-nowrap" style={{ color: mutedInk }}>
-                  photo image
+                  or link:
                 </span>
                 <input
                   type="url"
                   value={stillUrlInput}
                   onChange={(e) => setStillUrlInput(e.target.value)}
                   onBlur={handleDetailBlur}
-                  placeholder="Optional: paste memory photo URL..."
+                  placeholder="Paste photo image URL..."
                   className={editField}
                   style={{ borderColor: ruleColor, color: inkColor }}
                 />

@@ -6,6 +6,7 @@ import { useApp } from '@/lib/store';
 import {
   parseMusicUrl,
   getQrCodeImageUrl,
+  compressImageFile,
 } from '@/lib/media-helper';
 import {
   Star,
@@ -21,6 +22,8 @@ import {
   LightbulbOff,
   Ticket,
   Play,
+  Camera,
+  Upload,
 } from 'lucide-react';
 
 interface FoodBannerWidgetProps {
@@ -62,14 +65,9 @@ export default function FoodBannerWidget({
   const [genreInput, setGenreInput] = useState(food.genre || '');
   const [ticketUrlInput, setTicketUrlInput] = useState(food.mapsUrl || '');
   const [yearInput, setYearInput] = useState(food.year || '');
-  const [cravingInput, setCravingInput] = useState(
-    food.cravingLevel || 'Would travel 2 hrs just to eat this again! 🍷'
-  );
+  const [cravingInput, setCravingInput] = useState(food.cravingLevel || '');
   const [orderInput, setOrderInput] = useState(
-    (food.orderItems && food.orderItems.length > 0
-      ? food.orderItems
-      : [`1x ${food.title || 'Signature Dish'}`, '2x Wine', '1x Dessert ♡']
-    ).join('\n')
+    (food.orderItems && food.orderItems.length > 0 ? food.orderItems : []).join('\n')
   );
   const [stillUrlInput, setStillUrlInput] = useState(food.stillUrl || '');
 
@@ -102,10 +100,8 @@ export default function FoodBannerWidget({
     setGenreInput(food.genre || '');
     setTicketUrlInput(food.mapsUrl || '');
     setYearInput(food.year || '');
-    setCravingInput(food.cravingLevel || 'Would travel 2 hrs just to eat this again! 🍷');
-    if (food.orderItems && food.orderItems.length > 0) {
-      setOrderInput(food.orderItems.join('\n'));
-    }
+    setCravingInput(food.cravingLevel || '');
+    setOrderInput((food.orderItems && food.orderItems.length > 0 ? food.orderItems : []).join('\n'));
     setStillUrlInput(food.stillUrl || '');
   }, [
     food.title,
@@ -126,6 +122,25 @@ export default function FoodBannerWidget({
     if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
     setIsSaved(true);
     savedBadgeTimerRef.current = setTimeout(() => setIsSaved(false), 2000);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file);
+      setStillUrlInput(dataUrl);
+      updateMonthFoodDetails(monthId, {
+        stillUrl: dataUrl,
+        thumbnailUrl: dataUrl,
+        url: dataUrl,
+      });
+      triggerSavedBadge();
+    } catch (err) {
+      console.error('Failed to process image upload:', err);
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleReasonChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -173,13 +188,13 @@ export default function FoodBannerWidget({
       .filter(Boolean);
 
     updateMonthFoodDetails(monthId, {
-      title: titleInput.trim() || 'Signature Dish',
+      title: titleInput.trim() || 'Untitled Dish',
       restaurant: restaurantInput.trim() || undefined,
-      genre: genreInput.trim() || 'Fine Dining',
+      genre: genreInput.trim() || 'Dining',
       mapsUrl: ticketUrlInput.trim() || undefined,
       year: yearInput.trim() || undefined,
       cravingLevel: cravingInput.trim() || undefined,
-      orderItems: parsedItems.length > 0 ? parsedItems : [`1x ${titleInput.trim() || 'Signature Dish'}`],
+      orderItems: parsedItems,
       stillUrl: stillUrlInput.trim() || undefined,
     });
     triggerSavedBadge();
@@ -189,7 +204,7 @@ export default function FoodBannerWidget({
 
   // Poster derived values
   const yearMatch = (food.title || '').match(/^(.*?)\s*\((\d{4})\)\s*$/);
-  const posterTitle = (yearMatch ? yearMatch[1] : food.title) || 'Signature Dish';
+  const posterTitle = (yearMatch ? yearMatch[1] : food.title) || 'Untitled Dish';
   const posterYear = food.year || (yearMatch ? yearMatch[2] : String(year));
   const stillImage = food.stillUrl || food.thumbnailUrl || food.url;
   const trailerEmbed =
@@ -325,6 +340,20 @@ export default function FoodBannerWidget({
                 1. DISH PHOTO STILL (click play to roll video)
                ======================================================== */}
             <div className="relative w-full aspect-[4/3] overflow-hidden bg-black/80 group">
+              {/* Change photo button in Edit mode */}
+              {isEditing && (
+                <label className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-black/80 hover:bg-black text-white border border-white/25 backdrop-blur-md cursor-pointer transition-all shadow-md active:scale-95">
+                  <Camera className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Change Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                  />
+                </label>
+              )}
+
               {isPlaying && trailerEmbed ? (
                 <iframe
                   src={trailerEmbed}
@@ -377,19 +406,29 @@ export default function FoodBannerWidget({
               )}
             </div>
 
-            {/* Optional custom still URL while editing */}
+            {/* Photo upload / link row while editing */}
             {isEditing && (
-              <div className="mt-2 flex items-center gap-2 text-[11px]">
+              <div className="mt-2.5 flex items-center gap-2 text-[11px] flex-wrap">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-dashed hover:border-solid cursor-pointer font-semibold transition-all active:scale-95" style={{ borderColor: ruleColor, color: inkColor }}>
+                  <Upload className="w-3 h-3 text-amber-500" />
+                  <span>Upload Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                  />
+                </label>
                 <span className="lowercase whitespace-nowrap" style={{ color: mutedInk }}>
-                  photo image
+                  or link:
                 </span>
                 <input
                   type="url"
                   value={stillUrlInput}
                   onChange={(e) => setStillUrlInput(e.target.value)}
                   onBlur={handleDetailBlur}
-                  placeholder="Optional: paste dish photo URL..."
-                  className={editField}
+                  placeholder="Paste photo image URL..."
+                  className={`flex-1 min-w-[120px] ${editField}`}
                   style={{ borderColor: ruleColor, color: inkColor }}
                 />
               </div>
@@ -442,10 +481,10 @@ export default function FoodBannerWidget({
               {[
                 {
                   label: 'cuisine',
-                  value: food.genre || 'Fine Dining',
+                  value: food.genre || 'Dining',
                   input: genreInput,
                   setInput: setGenreInput,
-                  placeholder: 'ITALIAN FINE DINING',
+                  placeholder: 'CUISINE / GENRE',
                 },
                 {
                   label: 'restaurant',
@@ -456,7 +495,7 @@ export default function FoodBannerWidget({
                 },
                 {
                   label: 'verdict',
-                  value: food.cravingLevel || 'Would travel 2 hrs just to eat this again! 🍷',
+                  value: food.cravingLevel || '—',
                   input: cravingInput,
                   setInput: setCravingInput,
                   placeholder: 'CHEF VERDICT / CRAVING LEVEL',

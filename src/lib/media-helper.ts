@@ -573,16 +573,121 @@ export async function fetchGameMetadata(rawUrl: string): Promise<GameLogEntry> {
 }
 
 /**
+ * Read and compress an image file to a client-side Data URL.
+ * Automatically scales down large phone photos (e.g. 12-48MP) to crisp 1600px max dimension,
+ * keeping file size small (~150KB-250KB) for instant loading, localStorage, and database storage.
+ */
+export function compressImageFile(file: File, maxDimension = 1600, quality = 0.86): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      return reject(new Error('Selected file is not an image'));
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          return resolve(reader.result as string);
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const isPng = file.type === 'image/png';
+        const format = isPng ? 'image/png' : 'image/jpeg';
+        const dataUrl = canvas.toDataURL(format, isPng ? undefined : quality);
+        resolve(dataUrl);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Create a fresh FoodLogEntry from an uploaded image Data URL.
+ */
+export async function createFoodFromImage(
+  dataUrl: string,
+  filename?: string
+): Promise<FoodLogEntry> {
+  const colors = await extractColorsFromImage(dataUrl);
+  const cleanName = filename
+    ? filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
+    : '';
+
+  return {
+    url: dataUrl,
+    title: cleanName || 'Dish of the Month',
+    restaurant: '',
+    thumbnailUrl: dataUrl,
+    stillUrl: dataUrl,
+    canvasColor: colors.canvasColor,
+    accentColor: colors.accentColor,
+    rating: 9.6,
+    genre: 'Dining',
+    cravingLevel: '',
+    orderItems: [],
+    platform: 'link',
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Create a fresh MemoryLogEntry from an uploaded image Data URL.
+ */
+export async function createMemoryFromImage(
+  dataUrl: string,
+  filename?: string,
+  monthLabel?: string
+): Promise<MemoryLogEntry> {
+  const colors = await extractColorsFromImage(dataUrl);
+  const cleanName = filename
+    ? filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
+    : '';
+
+  return {
+    url: dataUrl,
+    title: cleanName || 'Special Moment ♡',
+    location: monthLabel || 'Together',
+    thumbnailUrl: dataUrl,
+    stillUrl: dataUrl,
+    canvasColor: colors.canvasColor,
+    accentColor: colors.accentColor,
+    rating: 10.0,
+    genre: 'Core Memory',
+    washiStyle: 'rose',
+    platform: 'link',
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/**
  * Fetch and extract metadata for a Food / Restaurant entry (Photo link, YouTube, or Google Maps URL)
  */
 export async function fetchFoodMetadata(rawUrl: string): Promise<FoodLogEntry> {
   const url = rawUrl.trim();
   const parsed = parseMusicUrl(url);
 
-  let title = 'Signature Date Night Dish';
-  let restaurant = 'Table for Two';
+  let title = 'Dish of the Month';
+  let restaurant = '';
   let thumbnailUrl = '';
-  const genre = 'Chef’s Special';
+  const genre = 'Dining';
   let platform: 'youtube' | 'link' = 'link';
 
   if (parsed.platform === 'youtube' && parsed.id) {
@@ -600,10 +705,8 @@ export async function fetchFoodMetadata(rawUrl: string): Promise<FoodLogEntry> {
       // Fallback
     }
   } else {
-    thumbnailUrl =
-      /\.(jpg|jpeg|png|webp|gif)/i.test(url) || url.includes('images.unsplash.com')
-        ? url
-        : 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=1000&q=85';
+    // If it's a direct image link or web link
+    thumbnailUrl = url;
   }
 
   const colors = await extractColorsFromImage(thumbnailUrl || url);
@@ -617,12 +720,8 @@ export async function fetchFoodMetadata(rawUrl: string): Promise<FoodLogEntry> {
     accentColor: colors.accentColor,
     rating: 9.6,
     genre,
-    cravingLevel: 'Would travel 2 hrs just to eat this again! 🍷',
-    orderItems: [
-      `1x ${title}`,
-      '2x House Special Drinks',
-      '1x Sweet Dessert to Share ♡',
-    ],
+    cravingLevel: '',
+    orderItems: [],
     platform,
     updated_at: new Date().toISOString(),
   };
@@ -635,8 +734,8 @@ export async function fetchMemoryMetadata(rawUrl: string): Promise<MemoryLogEntr
   const url = rawUrl.trim();
   const parsed = parseMusicUrl(url);
 
-  let title = 'A moment we want to keep forever ♡';
-  let location = 'Together • 2026';
+  let title = 'Special Moment ♡';
+  let location = '';
   let thumbnailUrl = '';
   const genre = 'Core Memory';
   let platform: 'youtube' | 'link' = 'link';
@@ -656,10 +755,7 @@ export async function fetchMemoryMetadata(rawUrl: string): Promise<MemoryLogEntr
       // Fallback
     }
   } else {
-    thumbnailUrl =
-      /\.(jpg|jpeg|png|webp|gif)/i.test(url) || url.includes('images.unsplash.com')
-        ? url
-        : 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=1000&q=85';
+    thumbnailUrl = url;
   }
 
   const colors = await extractColorsFromImage(thumbnailUrl || url);
