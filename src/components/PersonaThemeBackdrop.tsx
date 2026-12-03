@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { useApp } from '@/lib/store';
 
 export default function PersonaThemeBackdrop() {
+  const pathname = usePathname();
   const { activePerspective, theme } = useApp();
   const isHis = activePerspective === 'his';
   const isDark = theme === 'dark';
+  const isGallery = pathname === '/gallery';
 
   // Track active transition wave when switching between His and Her side
   const [transitionPulse, setTransitionPulse] = useState(false);
@@ -32,6 +35,12 @@ export default function PersonaThemeBackdrop() {
     : isDark
     ? 'radial-gradient(circle at 100% 55%, rgba(214, 62, 122, 0.15) 0%, rgba(118, 26, 64, 0.09) 36%, rgba(19, 12, 16, 0.96) 74%, #110B0E 100%)'
     : 'radial-gradient(circle at 100% 50%, rgba(224, 82, 138, 0.09) 0%, rgba(238, 128, 172, 0.04) 38%, rgba(253, 249, 251, 0.96) 74%, #FDFBFC 100%)';
+
+  // On /gallery, hide both person portraits and global perspective backdrop
+  // so the gallery's own neutral / blue (By Him) / pink (By Her) theme takes over cleanly.
+  if (isGallery) {
+    return null;
+  }
 
   return (
     <>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Heart } from 'lucide-react';
+import { Heart, Frame, ArrowRight } from 'lucide-react';
 
 export default function Footer() {
   const [elapsed, setElapsed] = useState({
@@ -110,6 +110,27 @@ export default function Footer() {
             Ever, Together ♡
           </p>
         </div>
+      </div>
+
+      {/* Gallery Exhibition Access Tab under Clock Container */}
+      <div className="mt-4">
+        <Link
+          href="/gallery"
+          className="group flex items-center justify-between px-6 py-4 rounded-2xl border border-cream-300 dark:border-[#382630] bg-white/70 dark:bg-[#1B1318]/80 hover:border-wine-400 dark:hover:border-rose-400/50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Frame className="w-4 h-4 text-wine-600 dark:text-rose-300" />
+            <div className="text-left">
+              <span className="block font-serif text-sm font-semibold text-wine-800 dark:text-rose-100">
+                Gallery Exhibition
+              </span>
+              <span className="block text-[11px] text-warmText-light dark:text-[#A8969E]">
+                Art &amp; drawings we made for each other
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-warmText-light dark:text-[#A8969E] group-hover:text-wine-700 dark:group-hover:text-rose-200 transition-colors" />
+        </Link>
       </div>
     </footer>
   );
